@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Cancelaciones COBRA</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%);
+            min-height: 100vh;
+        }
+        .container { max-width: 1200px; margin: 0 auto; padding: 30px 20px; }
+        .login-container {
+            min-height: 100vh; display: flex;
+            align-items: center; justify-content: center; padding: 20px;
+        }
+        .login-box {
+            background: #fff; border-radius: 20px;
+            padding: 50px 40px; max-width: 450px; width: 100%;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        .logo {
+            width: 80px; height: 80px;
+            background: linear-gradient(135deg, #ff6b35 0%, #ff8c42 100%);
+            border-radius: 20px; display: flex;
+            align-items: center; justify-content: center;
+            margin: 0 auto 20px;
+            box-shadow: 0 10px 30px rgba(255,107,53,0.3);
+            font-size: 40px; color: white;
+        }
+        h1 { font-size: 32px; font-weight: 800; text-align: center; color: #1a1a1a; margin-bottom: 10px; letter-spacing: -0.5px; }
+        .subtitle { text-align: center; color: #666; font-size: 16px; margin-bottom: 30px; font-weight: 500; }
+        .form-group { margin-bottom: 20px; }
+        label { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 600; color: #333; }
+        input, select, textarea {
+            width: 100%; padding: 14px;
+            border: 2px solid #e0e0e0; border-radius: 10px;
+            font-size: 16px; font-family: inherit;
+            transition: border-color 0.2s;
+        }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: #4a90e2; }
+        .btn {
+            width: 100%; padding: 16px; border: none;
+            border-radius: 12px; font-size: 16px; font-weight: 700;
+            cursor: pointer; transition: all 0.3s; margin-bottom: 10px;
+        }
+        .btn-primary { background: linear-gradient(135deg, #4a90e2 0%, #357abd 100%); color: #fff; box-shadow: 0 4px 15px rgba(74,144,226,0.3); }
+        .btn-primary:hover { transform: translateY(-2px); }
+        .btn-secondary { background: #f0f0f0; color: #666; }
+        .btn-success { background: linear-gradient(135deg, #28a745 0%, #20a040 100%); color: #fff; }
+        .btn-danger { background: #dc3545; color: #fff; padding: 14px 20px; width: auto; }
+        .btn-purple { background: linear-gradient(135deg, #6f42c1 0%, #8a5fd6 100%); color: #fff; }
+        .header {
+            background: #fff; border-radius: 16px; padding: 30px;
+            margin-bottom: 30px; box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            display: flex; justify-content: space-between; align-items: center;
+            flex-wrap: wrap; gap: 15px;
+        }
+        .header-admin { background: linear-gradient(135deg, #ff6b35 0%, #ff8c42 100%); color: #fff; }
+        .stats {
+            margin-top: 30px; display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 15px; width: 100%;
+        }
+        .stat-card {
+            background: rgba(255,255,255,0.15); border-radius: 14px;
+            padding: 20px; border: 2px solid rgba(255,255,255,0.2);
+        }
+        .stat-number { font-size: 32px; font-weight: 900; margin-bottom: 5px; }
+        .stat-label { font-size: 13px; opacity: 0.9; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+        .card { background: #fff; border-radius: 16px; padding: 30px; margin-bottom: 25px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+        .card-dark { background: #1a1a1a; border: 2px solid #2a2a2a; }
+        .card-title { font-size: 22px; font-weight: 700; margin-bottom: 25px; color: #1a1a1a; display: flex; align-items: center; gap: 12px; }
+        .card-dark .card-title { color: #fff; }
+        .solicitud-item { border: 2px solid #e0e0e0; border-radius: 12px; padding: 20px; margin-bottom: 12px; transition: all 0.3s; }
+        .solicitud-item-dark { background: #252525; border: 2px solid #333; position: relative; }
+        .solicitud-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; flex-wrap: wrap; gap: 10px; }
+        .folio { font-size: 18px; font-weight: 700; margin-bottom: 5px; }
+        .badge { padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 700; border: 2px solid; white-space: nowrap; }
+        .badge-pendiente { background: #fff3cd; color: #856404; border-color: #ffeaa7; }
+        .badge-cancelado { background: #d4edda; color: #155724; border-color: #c3e6cb; }
+        .motivo-box { background: #f8f9fa; border-radius: 10px; padding: 15px; margin: 15px 0; }
+        .motivo-box-dark { background: #1a1a1a; }
+        .motivo-label { font-size: 12px; color: #999; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; }
+        .motivo-text { font-size: 15px; color: #555; line-height: 1.6; }
+        .motivo-text-dark { color: #ddd; }
+        .btn-group { display: flex; gap: 12px; margin-top: 15px; flex-wrap: wrap; }
+        .empty-state { text-align: center; padding: 40px; color: #999; }
+        .empty-icon { font-size: 48px; margin-bottom: 15px; opacity: 0.5; }
+        .link-btn { color: #4a90e2; text-decoration: none; font-size: 14px; text-align: center; display: block; margin-top: 15px; font-weight: 600; cursor: pointer; }
+        .info-text { font-size: 14px; color: #666; }
+        .info-text-light { color: rgba(255,255,255,0.9); }
+        .toast-container { position: fixed; top: 20px; right: 20px; z-index: 9999; max-width: 400px; }
+        .toast {
+            background: #fff; border-radius: 12px; padding: 20px;
+            margin-bottom: 10px; box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            border-left: 5px solid #4a90e2;
+            animation: slideIn 0.3s ease;
+            display: flex; align-items: flex-start; gap: 15px;
+        }
+        .toast.success { border-left-color: #28a745; }
+        .toast.warning { border-left-color: #ff6b35; }
+        @keyframes slideIn { from { transform: translateX(120%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        .toast-icon { font-size: 24px; flex-shrink: 0; }
+        .toast-content { flex: 1; }
+        .toast-title { font-weight: 700; margin-bottom: 5px; color: #1a1a1a; }
+        .toast-message { font-size: 14px; color: #666; }
+        .toast-close { background: none; border: none; cursor: pointer; font-size: 20px; color: #999; padding: 0; }
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.7); z-index: 9998;
+            display: flex; align-items: center; justify-content: center;
+            padding: 20px; animation: fadeIn 0.2s;
+        }
+        @keyframes fadeIn { from {opacity: 0;} to {opacity: 1;} }
+        .modal {
+            background: #fff; border-radius: 20px;
+            max-width: 900px; width: 100%;
+            max-height: 90vh; overflow-y: auto; padding: 30px;
+        }
+        .modal-header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 20px; padding-bottom: 20px; border-bottom: 2px solid #f0f0f0;
+        }
+        .modal-title { font-size: 26px; font-weight: 800; color: #1a1a1a; }
+        .modal-close { background: #f0f0f0; border: none; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; font-size: 20px; }
+        .tabla-corte { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        .tabla-corte th { background: #1a1a1a; color: #fff; padding: 12px; text-align: left; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .tabla-corte td { padding: 12px; border-bottom: 1px solid #e0e0e0; font-size: 14px; }
+        .tabla-corte tr:hover { background: #f8f9fa; }
+        .resumen-corte { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; margin-top: 25px; margin-bottom: 25px; }
+        .resumen-item {
+            background: linear-gradient(135deg, #4a90e2 0%, #357abd 100%);
+            color: #fff; padding: 20px; border-radius: 12px; text-align: center;
+        }
+        .resumen-numero { font-size: 36px; font-weight: 900; margin-bottom: 5px; }
+        .resumen-label { font-size: 13px; opacity: 0.9; text-transform: uppercase; letter-spacing: 0.5px; }
+        .por-cajero { background: #f8f9fa; border-radius: 12px; padding: 20px; margin-top: 20px; }
+        .cajero-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #e0e0e0; }
+        .cajero-row:last-child { border-bottom: none; }
+        .filtro-fecha { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 20px; }
+        .live-indicator {
+            display: inline-flex; align-items: center; gap: 6px;
+            font-size: 12px; color: #28a745;
+            background: rgba(40,167,69,0.1); padding: 4px 10px;
+            border-radius: 20px; font-weight: 600;
+        }
+        .live-dot { width: 8px; height: 8px; background: #28a745; border-radius: 50%; animation: pulse 2s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+        @media print {
+            body { background: #fff; }
+            .modal-overlay { position: static; background: #fff; padding: 0; }
+            .modal { box-shadow: none; max-height: none; }
+            .modal-close, .btn { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div id="toastContainer" class="toast-container"></div>
+    <div id="modalContainer"></div>
+    <div id="app"></div>
+
+    <script>
+        const SUPABASE_URL = 'https://ayfxdfncnavkulkzsxxj.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF5ZnhkZm5jbmF2a3Vsa3pzeHhqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM3NjkwODIsImV4cCI6MjA4OTM0NTA4Mn0.QfJrAxRVi1HlKZcEUoJJk9ZxwiM1qCzB3fbjXwVFAfI';
+        
+        const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        
+        let currentProfile = null;
+        let currentView = 'login';
+        let solicitudes = [];
+        let showForm = false;
+        let lastSolicitudesIds = new Set();
+        let isInitialLoad = true;
+        let fechaCorte = new Date().toISOString().split('T')[0];
+        
+        function requestNotificationPermission() {
+            if ('Notification' in window && Notification.permission === 'default') {
+                Notification.requestPermission();
+            }
+        }
+        
+        function showBrowserNotification(title, body) {
+            if ('Notification' in window && Notification.permission === 'granted') {
+                const notif = new Notification(title, {
+                    body: body,
+                    tag: 'cobra-notif-' + Date.now(),
+                    requireInteraction: false
+                });
+                playNotificationSound();
+                setTimeout(function() { notif.close(); }, 8000);
+                notif.onclick = function() { window.focus(); notif.close(); };
+            } else {
+                playNotificationSound();
+            }
+        }
+        
+        function playNotificationSound() {
+            try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = audioContext.createOscillator();
+                const gain = audioContext.createGain();
+                osc.connect(gain);
+                gain.connect(audioContext.destination);
+                osc.frequency.value = 800;
+                osc.type = 'sine';
+                gain.gain.setValueAtTime(0.3, audioContext.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
+                osc.start(audioContext.currentTime);
+                osc.stop(audioContext.currentTime + 0.5);
+                
+                setTimeout(function() {
+                    const osc2 = audioContext.createOscillator();
+                    const gain2 = audioContext.createGain();
+                    osc2.connect(gain2);
+                    gain2.connect(audioContext.destination);
+                    osc2.frequency.value = 1000;
+                    osc2.type = 'sine';
+                    gain2.gain.setValueAtTime(0.3, audioContext.currentTime);
+                    gain2.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
+                    osc2.start(audioContext.currentTime);
+                    osc2.stop(audioContext.currentTime + 0.5);
+                }, 200);
+            } catch(e) {}
+        }
+        
+        function showToast(title, message, type) {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = 'toast ' + (type || '');
+            
+            const icon = type === 'success' ? '✅' : type === 'warning' ? '🔔' : 'ℹ️';
+            
+            toast.innerHTML = 
+                '<div class="toast-icon">' + icon + '</div>' +
+                '<div class="toast-content">' +
+                '<div class="toast-title">' + escapeHtml(title) + '</div>' +
+                '<div class="toast-message">' + escapeHtml(message) + '</div>' +
+                '</div>' +
+                '<button class="toast-close">×</button>';
+            
+            container.appendChild(toast);
+            
+            toast.querySelector('.toast-close').onclick = function() { toast.remove(); };
+            
+            setTimeout(function() {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(120%)';
+                setTimeout(function() { toast.remove(); }, 300);
+            }, 6000);
+        }
+        
+        async function init() {
+            try {
+                requestNotificationPermission();
+                
+                const { data: { session } } = await db.auth.getSession();
+                if (session) {
+                    await loadUserProfile(session.user.id);
+                }
+                render();
+                
+                setupRealtimeSubscription();
+                
+                setInterval(function() {
+                    if (currentProfile) loadSolicitudes(true);
+                }, 5000);
+            } catch (e) {
+                console.error('Error en init:', e);
+                render();
+            }
+        }
+        
+        function setupRealtimeSubscription() {
+            db.channel('solicitudes-realtime')
+                .on('postgres_changes', 
+                    { event: '*', schema: 'public', table: 'solicitudes_cancelacion' }, 
+                    function(payload) {
+                        console.log('Cambio en tiempo real:', payload);
+                        loadSolicitudes(true);
+                    }
+                )
+                .subscribe();
+        }
+        
+        async function loadUserProfile(userId) {
+            const { data, error } = await db.from('perfiles_usuario').select('*').eq('id', userId).single();
+            
+            if (data) {
+                currentProfile = data;
+                currentView = data.rol === 'admin' ? 'admin' : 'cajero';
+                await loadSolicitudes();
+                isInitialLoad = false;
+            }
+        }
+        
+        async function loadSolicitudes(silent) {
+            const { data, error } = await db
+                .from('solicitudes_cancelacion')
+                .select('*')
+                .order('created_at', { ascending: false });
+            
+            if (data) {
+                const previousIds = new Set(lastSolicitudesIds);
+                const previousSols = solicitudes;
+                
+                if (!isInitialLoad && currentProfile) {
+                    if (currentProfile.rol === 'admin') {
+                        data.forEach(function(sol) {
+                            if (!previousIds.has(sol.id) && sol.estado === 'pendiente') {
+                                showBrowserNotification(
+                                    '🔔 Nueva Solicitud de Cancelación',
+                                    'Cajero: ' + sol.cajero_nombre + ' - Folio: ' + sol.folio
+                                );
+                                showToast(
+                                    'Nueva solicitud',
+                                    sol.cajero_nombre + ' solicitó cancelar folio: ' + sol.folio,
+                                    'warning'
+                                );
+                            }
+                        });
+                    }
+                    
+                    if (currentProfile.rol === 'cajero') {
+                        data.forEach(function(sol) {
+                            if (sol.cajero_id === currentProfile.id && sol.estado === 'cancelado') {
+                                const oldSol = previousSols.find(function(s) { return s.id === sol.id; });
+                                if (oldSol && oldSol.estado === 'pendiente') {
+                                    showBrowserNotification(
+                                        '✅ Factura Cancelada',
+                                        'Tu solicitud del folio ' + sol.folio + ' ya fue procesada en COBRA'
+                                    );
+                                    showToast(
+                                        '¡Cancelación procesada!',
+                                        'Folio ' + sol.folio + ' fue cancelado en COBRA',
+                                        'success'
+                                    );
+                                }
+                            }
+                        });
+                    }
+                }
+                
+                lastSolicitudesIds = new Set(data.map(function(s) { return s.id; }));
+                
+                // Detectar si hay cambios reales en los datos
+                const hayCambios = data.length !== solicitudes.length || 
+                    data.some(function(s, i) {
+                        const old = solicitudes[i];
+                        return !old || old.id !== s.id || old.estado !== s.estado;
+                    });
+                
+                solicitudes = data;
+                
+                // IMPORTANTE: No re-renderizar si el cajero está escribiendo en el formulario
+                // Esto evita que se borre lo que está escribiendo
+                const escribiendoFormulario = showForm && currentView === 'cajero';
+                
+                if (escribiendoFormulario && silent) {
+                    // El cajero está escribiendo, no interrumpir
+                    // Solo guardar los datos en memoria
+                    return;
+                }
+                
+                // Solo re-renderizar si hay cambios o no es polling silencioso
+                if (hayCambios || !silent) {
+                    render();
+                }
+            }
+        }
+        
+        async function register(email, password, nombre, rol) {
+            try {
+                const { data, error } = await db.auth.signUp({
+                    email: email, password: password,
+                    options: { data: { nombre: nombre, rol: rol } }
+                });
+                if (error) throw error;
+                alert('¡Registro exitoso! Ya puedes iniciar sesión.');
+                currentView = 'login';
+                render();
+            } catch (error) {
+                alert('Error en el registro: ' + error.message);
+            }
+        }
+        
+        async function login(email, password) {
+            try {
+                const { data, error } = await db.auth.signInWithPassword({ email: email, password: password });
+                if (error) throw error;
+                isInitialLoad = true;
+                await loadUserProfile(data.user.id);
+                render();
+            } catch (error) {
+                alert('Error al iniciar sesión: ' + error.message);
+            }
+        }
+        
+        async function logout() {
+            await db.auth.signOut();
+            currentProfile = null;
+            currentView = 'login';
+            solicitudes = [];
+            lastSolicitudesIds = new Set();
+            render();
+        }
+        
+        async function crearSolicitud(folio, motivo) {
+            try {
+                const { error } = await db.from('solicitudes_cancelacion').insert([{
+                    folio: folio, motivo: motivo,
+                    cajero_id: currentProfile.id,
+                    cajero_nombre: currentProfile.nombre,
+                    estado: 'pendiente'
+                }]);
+                if (error) throw error;
+                showToast('Solicitud enviada', 'Tu solicitud está pendiente de aprobación', 'success');
+                showForm = false;
+                await loadSolicitudes();
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+        
+        async function cancelarFactura(id, folio) {
+            if (!confirm('¿Confirmar cancelación del folio ' + folio + ' en COBRA?')) return;
+            try {
+                const { error } = await db.from('solicitudes_cancelacion').update({
+                    estado: 'cancelado',
+                    fecha_cancelacion: new Date().toISOString(),
+                    cancelado_por: currentProfile.id
+                }).eq('id', id);
+                if (error) throw error;
+                showToast('Cancelado', 'Folio ' + folio + ' cancelado correctamente', 'success');
+                await loadSolicitudes();
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+        
+        async function eliminarSolicitud(id, folio) {
+            if (!confirm('¿Eliminar la solicitud del folio ' + folio + '?')) return;
+            try {
+                const { error } = await db.from('solicitudes_cancelacion').delete().eq('id', id);
+                if (error) throw error;
+                await loadSolicitudes();
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+        
+        function abrirCorteDelDia() { renderModal(); }
+        function cerrarModal() { document.getElementById('modalContainer').innerHTML = ''; }
+        function cambiarFechaCorte(fecha) { fechaCorte = fecha; renderModal(); }
+        function imprimirCorte() { window.print(); }
+        
+        function renderModal() {
+            const inicio = new Date(fechaCorte + 'T00:00:00');
+            const fin = new Date(fechaCorte + 'T23:59:59');
+            
+            const solicitudesDelDia = solicitudes.filter(function(s) {
+                if (s.estado !== 'cancelado' || !s.fecha_cancelacion) return false;
+                const f = new Date(s.fecha_cancelacion);
+                return f >= inicio && f <= fin;
+            });
+            
+            const pendientesDelDia = solicitudes.filter(function(s) {
+                if (s.estado !== 'pendiente') return false;
+                const f = new Date(s.fecha_solicitud);
+                return f >= inicio && f <= fin;
+            });
+            
+            const porCajero = {};
+            solicitudesDelDia.forEach(function(s) {
+                if (!porCajero[s.cajero_nombre]) porCajero[s.cajero_nombre] = 0;
+                porCajero[s.cajero_nombre]++;
+            });
+            
+            const fechaFormateada = new Date(fechaCorte + 'T12:00:00').toLocaleDateString('es-MX', {
+                weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+            });
+            
+            let html = '<div class="modal-overlay" id="modalOverlay">' +
+                '<div class="modal">' +
+                '<div class="modal-header">' +
+                '<div>' +
+                '<div class="modal-title">📊 Corte del Día</div>' +
+                '<div style="color:#666;font-size:14px;margin-top:5px;text-transform:capitalize;">' + fechaFormateada + '</div>' +
+                '</div>' +
+                '<button class="modal-close" onclick="cerrarModal()">×</button>' +
+                '</div>' +
+                
+                '<div class="filtro-fecha">' +
+                '<label style="margin:0;">Fecha:</label>' +
+                '<input type="date" value="' + fechaCorte + '" style="width:auto;" onchange="cambiarFechaCorte(this.value)">' +
+                '<button class="btn btn-purple" onclick="imprimirCorte()" style="width:auto;padding:10px 20px;margin:0;">🖨️ Imprimir</button>' +
+                '</div>' +
+                
+                '<div class="resumen-corte">' +
+                '<div class="resumen-item">' +
+                '<div class="resumen-numero">' + solicitudesDelDia.length + '</div>' +
+                '<div class="resumen-label">Canceladas</div>' +
+                '</div>' +
+                '<div class="resumen-item" style="background:linear-gradient(135deg,#ff6b35 0%,#ff8c42 100%);">' +
+                '<div class="resumen-numero">' + pendientesDelDia.length + '</div>' +
+                '<div class="resumen-label">Pendientes</div>' +
+                '</div>' +
+                '<div class="resumen-item" style="background:linear-gradient(135deg,#6f42c1 0%,#8a5fd6 100%);">' +
+                '<div class="resumen-numero">' + Object.keys(porCajero).length + '</div>' +
+                '<div class="resumen-label">Cajeros</div>' +
+                '</div>' +
+                '</div>';
+            
+            if (solicitudesDelDia.length > 0) {
+                html += '<h3 style="margin-top:25px;margin-bottom:15px;font-size:18px;">✅ Cancelaciones del Día</h3>' +
+                    '<table class="tabla-corte">' +
+                    '<thead><tr>' +
+                    '<th>#</th><th>Folio</th><th>Cajero</th><th>Motivo</th>' +
+                    '<th>Solicitud</th><th>Cancelación</th>' +
+                    '</tr></thead><tbody>';
+                
+                solicitudesDelDia.forEach(function(s, i) {
+                    html += '<tr>' +
+                        '<td>' + (i+1) + '</td>' +
+                        '<td><strong>' + escapeHtml(s.folio) + '</strong></td>' +
+                        '<td>' + escapeHtml(s.cajero_nombre) + '</td>' +
+                        '<td style="max-width:300px;">' + escapeHtml(s.motivo) + '</td>' +
+                        '<td>' + new Date(s.fecha_solicitud).toLocaleTimeString('es-MX', {hour:'2-digit', minute:'2-digit'}) + '</td>' +
+                        '<td>' + new Date(s.fecha_cancelacion).toLocaleTimeString('es-MX', {hour:'2-digit', minute:'2-digit'}) + '</td>' +
+                        '</tr>';
+                });
+                
+                html += '</tbody></table>';
+                
+                html += '<div class="por-cajero">' +
+                    '<h4 style="margin-bottom:15px;font-size:16px;">📋 Resumen por Cajero</h4>';
+                
+                Object.keys(porCajero).sort().forEach(function(cajero) {
+                    html += '<div class="cajero-row">' +
+                        '<span style="font-weight:600;">' + escapeHtml(cajero) + '</span>' +
+                        '<span style="background:#4a90e2;color:#fff;padding:4px 12px;border-radius:20px;font-weight:700;font-size:13px;">' + porCajero[cajero] + ' cancelaciones</span>' +
+                        '</div>';
+                });
+                
+                html += '</div>';
+            } else {
+                html += '<div class="empty-state" style="padding:60px 20px;">' +
+                    '<div class="empty-icon">📋</div>' +
+                    '<p style="font-size:16px;">No hay cancelaciones para esta fecha</p>' +
+                    '</div>';
+            }
+            
+            if (pendientesDelDia.length > 0) {
+                html += '<h3 style="margin-top:30px;margin-bottom:15px;font-size:18px;color:#ff6b35;">⏳ Pendientes</h3>' +
+                    '<table class="tabla-corte">' +
+                    '<thead><tr>' +
+                    '<th>Folio</th><th>Cajero</th><th>Motivo</th><th>Hora</th>' +
+                    '</tr></thead><tbody>';
+                
+                pendientesDelDia.forEach(function(s) {
+                    html += '<tr style="background:#fff3cd;">' +
+                        '<td><strong>' + escapeHtml(s.folio) + '</strong></td>' +
+                        '<td>' + escapeHtml(s.cajero_nombre) + '</td>' +
+                        '<td>' + escapeHtml(s.motivo) + '</td>' +
+                        '<td>' + new Date(s.fecha_solicitud).toLocaleTimeString('es-MX', {hour:'2-digit', minute:'2-digit'}) + '</td>' +
+                        '</tr>';
+                });
+                
+                html += '</tbody></table>';
+            }
+            
+            html += '<div style="margin-top:30px;text-align:center;color:#999;font-size:12px;">Reporte generado: ' + new Date().toLocaleString('es-MX') + ' • Por: ' + escapeHtml(currentProfile.nombre) + '</div>';
+            html += '</div></div>';
+            
+            document.getElementById('modalContainer').innerHTML = html;
+            
+            document.getElementById('modalOverlay').onclick = function(e) {
+                if (e.target.id === 'modalOverlay') cerrarModal();
+            };
+        }
+        
+        function render() {
+            const app = document.getElementById('app');
+            if (currentView === 'login') app.innerHTML = renderLogin();
+            else if (currentView === 'register') app.innerHTML = renderRegister();
+            else if (currentView === 'cajero') app.innerHTML = renderCajero();
+            else if (currentView === 'admin') app.innerHTML = renderAdmin();
+            attachListeners();
+        }
+        
+        function renderLogin() {
+            return '<div class="login-container">' +
+                '<div class="login-box">' +
+                '<div class="logo">✕</div>' +
+                '<h1>CANCELACIONES</h1>' +
+                '<p class="subtitle">Sistema de Gestión COBRA</p>' +
+                '<form id="loginForm">' +
+                '<div class="form-group"><label>Correo Electrónico</label><input type="email" id="loginEmail" required></div>' +
+                '<div class="form-group"><label>Contraseña</label><input type="password" id="loginPassword" required></div>' +
+                '<button type="submit" class="btn btn-primary">Iniciar Sesión</button>' +
+                '</form>' +
+                '<a class="link-btn" id="goToRegister">¿No tienes cuenta? Registrarse</a>' +
+                '</div></div>';
+        }
+        
+        function renderRegister() {
+            return '<div class="login-container">' +
+                '<div class="login-box">' +
+                '<div class="logo">✕</div>' +
+                '<h1>REGISTRO</h1>' +
+                '<p class="subtitle">Crear cuenta de Cajero</p>' +
+                '<form id="registerForm">' +
+                '<div class="form-group"><label>Nombre Completo</label><input type="text" id="regNombre" required></div>' +
+                '<div class="form-group"><label>Correo Electrónico</label><input type="email" id="regEmail" required></div>' +
+                '<div class="form-group"><label>Contraseña (mín. 6)</label><input type="password" id="regPassword" required minlength="6"></div>' +
+                '<input type="hidden" id="regRol" value="cajero">' +
+                '<div style="background:#fff3cd;border:2px solid #ffeaa7;border-radius:10px;padding:12px;margin-bottom:20px;font-size:13px;color:#856404;">⚠️ Solo se pueden registrar usuarios tipo <strong>Cajero</strong>.</div>' +
+                '<button type="submit" class="btn btn-primary">Crear Cuenta</button>' +
+                '<button type="button" class="btn btn-secondary" id="goToLogin">Cancelar</button>' +
+                '</form></div></div>';
+        }
+        
+        function renderCajero() {
+            const misSols = solicitudes.filter(function(s) { return s.cajero_id === currentProfile.id; });
+            
+            let html = '<div class="container">' +
+                '<div class="header">' +
+                '<div><h2 style="font-size:28px;font-weight:800;margin-bottom:5px;">Panel de Cajero</h2>' +
+                '<p class="info-text">Hola, ' + escapeHtml(currentProfile.nombre) + ' <span class="live-indicator"><span class="live-dot"></span>EN VIVO</span></p></div>' +
+                '<button class="btn btn-secondary" id="btnLogout" style="width:auto;">Cerrar Sesión</button>' +
+                '</div>';
+            
+            if (!showForm) {
+                html += '<button class="btn btn-primary" id="btnNueva" style="margin-bottom:30px;">+ Nueva Solicitud de Cancelación</button>';
+            } else {
+                html += '<div class="card"><h3 class="card-title">Nueva Solicitud</h3>' +
+                    '<form id="solForm">' +
+                    '<div class="form-group"><label>Folio de la Factura</label><input type="text" id="nFolio" placeholder="Ej: FAC-2024-001234" required></div>' +
+                    '<div class="form-group"><label>Motivo de Cancelación</label><textarea id="nMotivo" rows="4" placeholder="Describe el motivo..." required></textarea></div>' +
+                    '<div class="btn-group">' +
+                    '<button type="submit" class="btn btn-primary" style="flex:1;">Enviar Solicitud</button>' +
+                    '<button type="button" class="btn btn-secondary" style="flex:1;" id="btnCancel">Cancelar</button>' +
+                    '</div></form></div>';
+            }
+            
+            html += '<div class="card"><h3 class="card-title">📋 Mis Solicitudes</h3>';
+            
+            if (misSols.length === 0) {
+                html += '<div class="empty-state"><div class="empty-icon">📋</div><p>No tienes solicitudes aún</p></div>';
+            } else {
+                misSols.forEach(function(s) {
+                    html += '<div class="solicitud-item">' +
+                        '<div class="solicitud-header">' +
+                        '<div><div class="folio">Folio: ' + escapeHtml(s.folio) + '</div>' +
+                        '<div class="info-text">' + new Date(s.fecha_solicitud).toLocaleString('es-MX') + '</div></div>' +
+                        '<span class="badge ' + (s.estado === 'cancelado' ? 'badge-cancelado' : 'badge-pendiente') + '">' +
+                        (s.estado === 'cancelado' ? '✓ CANCELADO' : '⏳ PENDIENTE') + '</span>' +
+                        '</div>' +
+                        '<div class="motivo-box"><div class="motivo-label">Motivo</div>' +
+                        '<div class="motivo-text">' + escapeHtml(s.motivo) + '</div></div>';
+                    
+                    if (s.fecha_cancelacion) {
+                        html += '<div style="margin-top:10px;font-size:13px;color:#28a745;font-weight:600;">✓ Cancelado el: ' + new Date(s.fecha_cancelacion).toLocaleString('es-MX') + '</div>';
+                    }
+                    html += '</div>';
+                });
+            }
+            
+            html += '</div></div>';
+            return html;
+        }
+        
+        function renderAdmin() {
+            const pendientes = solicitudes.filter(function(s) { return s.estado === 'pendiente'; });
+            const cancelados = solicitudes.filter(function(s) { return s.estado === 'cancelado'; });
+            
+            const hoy = new Date().toISOString().split('T')[0];
+            const canceladosHoy = cancelados.filter(function(s) {
+                if (!s.fecha_cancelacion) return false;
+                return s.fecha_cancelacion.startsWith(hoy);
+            });
+            
+            let html = '<div class="container">' +
+                '<div class="header header-admin">' +
+                '<div style="width:100%;">' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:15px;">' +
+                '<div><h2 style="font-size:32px;font-weight:900;letter-spacing:-1px;">PANEL ADMINISTRATIVO</h2>' +
+                '<p style="font-size:16px;" class="info-text-light">' + escapeHtml(currentProfile.nombre) + ' <span class="live-indicator" style="background:rgba(255,255,255,0.2);color:#fff;"><span class="live-dot" style="background:#fff;"></span>EN VIVO</span></p></div>' +
+                '<div style="display:flex;gap:10px;flex-wrap:wrap;">' +
+                '<button class="btn btn-purple" onclick="abrirCorteDelDia()" style="width:auto;margin:0;padding:12px 24px;">📊 Corte del Día</button>' +
+                '<button class="btn btn-secondary" id="btnLogout" style="width:auto;margin:0;">Cerrar Sesión</button>' +
+                '</div></div>' +
+                '<div class="stats">' +
+                '<div class="stat-card"><div class="stat-number">' + pendientes.length + '</div><div class="stat-label">Pendientes</div></div>' +
+                '<div class="stat-card"><div class="stat-number">' + canceladosHoy.length + '</div><div class="stat-label">Cancelados Hoy</div></div>' +
+                '<div class="stat-card"><div class="stat-number">' + cancelados.length + '</div><div class="stat-label">Total Cancelados</div></div>' +
+                '<div class="stat-card"><div class="stat-number">' + solicitudes.length + '</div><div class="stat-label">Total Histórico</div></div>' +
+                '</div></div></div>';
+            
+            html += '<div class="card card-dark"><h3 class="card-title">⏰ Solicitudes Pendientes</h3>';
+            if (pendientes.length === 0) {
+                html += '<div class="empty-state"><div class="empty-icon">✓</div><p>No hay solicitudes pendientes</p></div>';
+            } else {
+                pendientes.forEach(function(s) {
+                    const folioEsc = escapeHtml(s.folio).replace(/'/g, "\\'");
+                    html += '<div class="solicitud-item solicitud-item-dark">' +
+                        '<div class="solicitud-header">' +
+                        '<div><div class="folio" style="color:#fff;font-size:22px;">Folio: ' + escapeHtml(s.folio) + '</div>' +
+                        '<div style="font-size:14px;color:#999;margin:5px 0;">Cajero: <span style="color:#4a90e2;font-weight:600;">' + escapeHtml(s.cajero_nombre) + '</span></div>' +
+                        '<div style="font-size:13px;color:#777;">' + new Date(s.fecha_solicitud).toLocaleString('es-MX') + '</div></div>' +
+                        '<span class="badge badge-pendiente">⏳ PENDIENTE</span>' +
+                        '</div>' +
+                        '<div class="motivo-box motivo-box-dark"><div class="motivo-label">Motivo</div>' +
+                        '<div class="motivo-text motivo-text-dark">' + escapeHtml(s.motivo) + '</div></div>' +
+                        '<div class="btn-group">' +
+                        '<button class="btn btn-success" style="flex:1;" onclick="cancelarFactura(\'' + s.id + '\', \'' + folioEsc + '\')">✓ Cancelar en COBRA</button>' +
+                        '<button class="btn btn-danger" onclick="eliminarSolicitud(\'' + s.id + '\', \'' + folioEsc + '\')">✕</button>' +
+                        '</div></div>';
+                });
+            }
+            html += '</div>';
+            
+            html += '<div class="card card-dark"><h3 class="card-title">✓ Historial Reciente</h3>';
+            if (cancelados.length === 0) {
+                html += '<div class="empty-state"><div class="empty-icon">📋</div><p>No hay facturas canceladas aún</p></div>';
+            } else {
+                cancelados.slice(0, 20).forEach(function(s) {
+                    html += '<div class="solicitud-item" style="background:#252525;border-color:#2d4a2e;opacity:0.85;">' +
+                        '<div class="solicitud-header">' +
+                        '<div><div class="folio" style="color:#fff;">Folio: ' + escapeHtml(s.folio) + '</div>' +
+                        '<div style="font-size:13px;color:#999;">Cajero: ' + escapeHtml(s.cajero_nombre) + ' • Cancelado: ' + new Date(s.fecha_cancelacion).toLocaleString('es-MX') + '</div></div>' +
+                        '<span class="badge badge-cancelado">✓ CANCELADO</span>' +
+                        '</div></div>';
+                });
+                if (cancelados.length > 20) {
+                    html += '<div style="text-align:center;padding:15px;color:#999;font-size:14px;">Mostrando 20 más recientes. Usa el Corte del Día para ver el historial completo.</div>';
+                }
+            }
+            html += '</div></div>';
+            return html;
+        }
+        
+        function escapeHtml(text) {
+            if (!text) return '';
+            return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+        
+        function attachListeners() {
+            const loginForm = document.getElementById('loginForm');
+            if (loginForm) {
+                loginForm.onsubmit = function(e) {
+                    e.preventDefault();
+                    login(document.getElementById('loginEmail').value, document.getElementById('loginPassword').value);
+                };
+            }
+            
+            const goToRegister = document.getElementById('goToRegister');
+            if (goToRegister) goToRegister.onclick = function() { currentView = 'register'; render(); };
+            
+            const registerForm = document.getElementById('registerForm');
+            if (registerForm) {
+                registerForm.onsubmit = function(e) {
+                    e.preventDefault();
+                    register(
+                        document.getElementById('regEmail').value,
+                        document.getElementById('regPassword').value,
+                        document.getElementById('regNombre').value,
+                        document.getElementById('regRol').value
+                    );
+                };
+            }
+            
+            const goToLogin = document.getElementById('goToLogin');
+            if (goToLogin) goToLogin.onclick = function() { currentView = 'login'; render(); };
+            
+            const btnLogout = document.getElementById('btnLogout');
+            if (btnLogout) btnLogout.onclick = logout;
+            
+            const btnNueva = document.getElementById('btnNueva');
+            if (btnNueva) btnNueva.onclick = function() { showForm = true; render(); };
+            
+            const btnCancel = document.getElementById('btnCancel');
+            if (btnCancel) btnCancel.onclick = function() { showForm = false; render(); };
+            
+            const solForm = document.getElementById('solForm');
+            if (solForm) {
+                solForm.onsubmit = function(e) {
+                    e.preventDefault();
+                    crearSolicitud(document.getElementById('nFolio').value, document.getElementById('nMotivo').value);
+                };
+            }
+        }
+        
+        init();
+    </script>
+</body>
+</html>
